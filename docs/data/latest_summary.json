@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-07T12:07:50Z",
+  "generated_at_utc": "2026-12-07T12:11:06Z",
   "history_range": [
     "1976-01",
     "2026-11"
@@ -24,5 +24,5 @@
     "regime": "Cautious / Stagnation Watch"
   },
   "recession_episodes_count": 12,
-  "warnings_count": 0
+  "warnings_count": 1
 }
