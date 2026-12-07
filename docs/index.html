@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Germany Macroeconomic &amp; Recession Forecasting Dashboard (50-Year Monitor)</title>
+  <meta name="description" content="Interactive 50-year German macroeconomic and recession forecasting dashboard powered by live Deutsche Bundesbank, ECB, Eurostat, OECD, and ifo Institute data, including the Germany Sahm Rule and a 6-month logistic recession probability model." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="container">
+      <div class="masthead-top">
+        <div>
+          <div class="masthead-kicker">Bundesbank · ECB · Eurostat · OECD · ifo — 50-Year Macro Surveillance</div>
+          <h1>Germany Macroeconomic &amp; Recession Forecasting Dashboard</h1>
+          <p class="masthead-subtitle">
+            Half-century leading indicator surveillance (1976–present), 6-month-ahead logistic recession probability forecasting, and real-time Germany Sahm Rule monitoring — refreshed automatically every Friday.
+          </p>
+        </div>
+        <div class="masthead-meta">
+          <div class="meta-row">
+            <span class="meta-item">Last updated: <strong id="meta-updated">—</strong></span>
+            <span class="meta-item">Horizon: <strong id="meta-horizon">1976–2026</strong></span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-item">Schedule: <strong>Fridays 17:00 UTC</strong></span>
+            <a href="./data/dashboard_data.json" download="germany_recession_data.json" class="btn-subtle" id="btn-download-json">Download JSON</a>
+            <button type="button" class="btn-subtle" id="btn-theme-toggle" aria-label="Toggle color theme">Dark Mode</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="control-bar" aria-label="Dashboard sections and horizon controls">
+    <div class="container control-bar-inner">
+      <div class="nav-anchors">
+        <a href="#sec-forecast" class="nav-link active">Forecast</a>
+        <a href="#sec-scorecard" class="nav-link">Scorecard</a>
+        <a href="#sec-labor" class="nav-link">Sahm &amp; Labor</a>
+        <a href="#sec-financial" class="nav-link">Financial</a>
+        <a href="#sec-sentiment" class="nav-link">Sentiment</a>
+        <a href="#sec-real" class="nav-link">Real Economy</a>
+        <a href="#sec-composite" class="nav-link">Composite &amp; GDP</a>
+        <a href="#sec-methodology" class="nav-link">Methodology</a>
+      </div>
+
+      <div class="horizon-controls">
+        <span class="control-label">Window</span>
+        <div class="segmented-control" role="group" aria-label="Time horizon selector" id="horizon-group">
+          <button type="button" class="seg-btn" data-years="5" id="btn-horizon-5y">5Y</button>
+          <button type="button" class="seg-btn" data-years="10" id="btn-horizon-10y">10Y</button>
+          <button type="button" class="seg-btn" data-years="25" id="btn-horizon-25y">25Y</button>
+          <button type="button" class="seg-btn active" data-years="50" id="btn-horizon-50y">50Y</button>
+        </div>
+        <label class="toggle-chip" for="chk-recessions">
+          <input type="checkbox" id="chk-recessions" checked />
+          <span>Shade Recessions</span>
+        </label>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div id="loading-state" class="loading-banner">Loading 50-year German macroeconomic datasets…</div>
+
+    <div id="dashboard-root" hidden>
+      <!-- Executive KPI Strip -->
+      <section class="kpi-strip" aria-label="Headline recession indicators">
+        <article class="kpi-card">
+          <div class="kpi-label">6-Month Recession Probability</div>
+          <div class="kpi-value-row">
+            <span class="kpi-value" id="kpi-prob-val">—</span>
+            <span class="badge" id="kpi-prob-badge">—</span>
+          </div>
+          <div class="kpi-foot">
+            <span id="kpi-prob-sub">50y base rate —</span>
+            <span class="mono" id="kpi-prob-date">—</span>
+          </div>
+        </article>
+
+        <article class="kpi-card">
+          <div class="kpi-label">Core Basket Stress Index</div>
+          <div class="kpi-value-row">
+            <span class="kpi-value" id="kpi-stress-val">—</span>
+            <span class="badge" id="kpi-stress-badge">—</span>
+          </div>
+          <div class="kpi-foot">
+            <span id="kpi-stress-sub">—</span>
+            <span class="mono" id="kpi-stress-counts">—</span>
+          </div>
+        </article>
+
+        <article class="kpi-card">
+          <div class="kpi-label">Germany Sahm Rule (ILO / BA)</div>
+          <div class="kpi-value-row">
+            <span class="kpi-value" id="kpi-sahm-val">—</span>
+            <span class="badge" id="kpi-sahm-badge">—</span>
+          </div>
+          <div class="kpi-foot">
+            <span id="kpi-sahm-sub">BA Registered: —</span>
+            <span class="mono" id="kpi-sahm-date">—</span>
+          </div>
+        </article>
+
+        <article class="kpi-card">
+          <div class="kpi-label">Bund 10Y − 2Y Yield Spread</div>
+          <div class="kpi-value-row">
+            <span class="kpi-value" id="kpi-spread-val">—</span>
+            <span class="badge" id="kpi-spread-badge">—</span>
+          </div>
+          <div class="kpi-foot">
+            <span id="kpi-spread-sub">10Y — · 2Y —</span>
+            <span class="mono" id="kpi-spread-date">—</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- Section 1: 6-Month Recession Probability Forecast -->
+      <section class="section" id="sec-forecast">
+        <div class="section-header">
+          <div>
+            <h2>6-Month-Ahead Recession Probability Forecast</h2>
+            <p class="section-desc">
+              L2-regularized logistic regression trained on 50 years of leading indicators (1976–present) to estimate the probability of a German technical recession within the next 6 months.
+            </p>
+          </div>
+          <div class="legend-inline">
+            <span class="legend-swatch"><span class="swatch-line" style="background: var(--brand-primary);"></span>6m Probability (%)</span>
+            <span class="legend-swatch"><span class="swatch-box" style="background: rgba(184, 50, 39, 0.18);"></span>Technical Recession (≥2 Neg. GDP Quarters)</span>
+          </div>
+        </div>
+
+        <div class="grid-forecast">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Historical &amp; Current 6-Month Recession Probability (1976–Present)</h3>
+                <p class="panel-subtitle">Drag slider below chart or use the global Window selector to zoom into any historical cycle.</p>
+              </div>
+              <div class="panel-stat">
+                <div class="panel-stat-val" id="stat-forecast-prob">—</div>
+                <div class="panel-stat-date" id="stat-forecast-month">—</div>
+              </div>
+            </div>
+            <div id="chart-forecast" class="chart-lg"></div>
+            <div class="panel-footer">
+              <span>Watch threshold: 30% · Elevated risk: 50%</span>
+              <span id="footer-forecast-auc" class="mono">—</span>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Latest Forecast Factor Drivers</h3>
+                <p class="panel-subtitle">Log-odds contribution of each standardized leading predictor (positive raises recession risk).</p>
+              </div>
+            </div>
+            <div id="chart-drivers" class="chart-lg"></div>
+            <div class="panel-footer">
+              <span>Red bars push risk up · Green bars pull risk down</span>
+              <span class="mono" id="footer-intercept">—</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 2: Core Indicator Scorecard -->
+      <section class="section" id="sec-scorecard">
+        <div class="section-header">
+          <div>
+            <h2>Core Leading Indicator Scorecard</h2>
+            <p class="section-desc">
+              All 15 tracked leading, coincident, and composite signals ranked against their 50-year empirical distributions and domain recession thresholds.
+            </p>
+          </div>
+        </div>
+
+        <div class="table-controls">
+          <div class="filter-pills" id="pillar-filters" role="group" aria-label="Filter scorecard by economic pillar">
+            <button type="button" class="filter-btn active" data-pillar="all">All Pillars</button>
+            <button type="button" class="filter-btn" data-pillar="Financial & Monetary">Financial</button>
+            <button type="button" class="filter-btn" data-pillar="Business & Consumer Sentiment">Sentiment</button>
+            <button type="button" class="filter-btn" data-pillar="Real Economy & Industry">Real Economy</button>
+            <button type="button" class="filter-btn" data-pillar="Labor Market & Sahm Rule">Labor &amp; Sahm</button>
+            <button type="button" class="filter-btn" data-pillar="Composite & High-Frequency">Composite</button>
+          </div>
+          <label class="toggle-chip" for="chk-stress-only">
+            <input type="checkbox" id="chk-stress-only" />
+            <span>Show Watch &amp; Recession Signals Only</span>
+          </label>
+        </div>
+
+        <div class="table-wrap">
+          <table class="scorecard-table">
+            <thead>
+              <tr>
+                <th>Indicator &amp; Source</th>
+                <th>Lead Horizon</th>
+                <th class="num">Latest</th>
+                <th class="num">Prior Chg</th>
+                <th class="num">12m Chg</th>
+                <th class="num">History Pct.</th>
+                <th>Trigger Rule</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="scorecard-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Section 3: Germany Sahm Rule & Early Labor Stress -->
+      <section class="section" id="sec-labor">
+        <div class="section-header">
+          <div>
+            <h2>Germany Sahm Rule &amp; Early Labor Market Stress</h2>
+            <p class="section-desc">
+              Real-time Claudia Sahm Rule computed from Eurostat ILO harmonised and Bundesbank/BA registered unemployment rates, paired with forward-looking labor hoarding and Kurzarbeit.
+            </p>
+          </div>
+          <div class="segmented-control" id="sahm-mode-group" role="group" aria-label="Sahm Rule series mode">
+            <button type="button" class="seg-btn active" data-mode="both" id="btn-sahm-both">ILO + BA</button>
+            <button type="button" class="seg-btn" data-mode="ilo" id="btn-sahm-ilo">Eurostat ILO</button>
+            <button type="button" class="seg-btn" data-mode="ba" id="btn-sahm-ba">BA Registered</button>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-bottom: var(--space-5);">
+          <div class="panel-head">
+            <div>
+              <h3 class="panel-title">Germany Sahm Rule Recession Indicator (3-Month Avg minus Prior 12-Month Low)</h3>
+              <p class="panel-subtitle">Eurostat ILO (une_rt_m, 1992–present) &amp; Bundesbank/BA Registered (BBDL1, ~1m faster release)</p>
+            </div>
+            <div class="panel-stat">
+              <div class="panel-stat-val" id="stat-sahm">—</div>
+              <div class="panel-stat-date" id="stat-sahm-date">—</div>
+            </div>
+          </div>
+          <div id="chart-sahm" class="chart-md"></div>
+          <div class="callout-note">
+            <strong>Germany Calibration Note:</strong> Because German firms absorb downturns via subsidized short-time work (<em>Kurzarbeit</em>) and stricter dismissal rules, unemployment rises more gradually than in the US. The standard <strong>+0.50 pp</strong> Sahm trigger serves as a high-confidence recession confirmation, while <strong>+0.30 pp</strong> marks an early amber warning band when paired with Labour Hoarding and Kurzarbeit below.
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Unemployment Rate (ILO vs. BA Registered) &amp; Kurzarbeit</h3>
+                <p class="panel-subtitle">Seasonally adjusted unemployment rates (%) alongside statutory short-time workers (thousands)</p>
+              </div>
+              <div class="panel-stat">
+                <div class="panel-stat-val" id="stat-unemp">—</div>
+                <div class="panel-stat-date" id="stat-unemp-date">—</div>
+              </div>
+            </div>
+            <div id="chart-labor-hard" class="chart-md"></div>
+            <div class="panel-footer">
+              <span>Sources: Eurostat (une_rt_m) &amp; Bundesbank / BA (BBDL1)</span>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Employment Expectations (EEI) &amp; Labour Hoarding (LHI)</h3>
+                <p class="panel-subtitle">DG ECFIN hiring outlook (long-term avg = 100) vs. share of firms hoarding unused labor (%)</p>
+              </div>
+              <div class="panel-stat">
+                <div class="panel-stat-val" id="stat-eei">—</div>
+                <div class="panel-stat-date" id="stat-eei-date">—</div>
+              </div>
+            </div>
+            <div id="chart-labor-soft" class="chart-md"></div>
+            <div class="panel-footer">
+              <span>Sources: Eurostat / DG ECFIN (ei_bsee_m_r2, ei_bslh_m_r2)</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 4: Financial & Monetary Leading Indicators -->
+      <section class="section" id="sec-financial">
+        <div class="section-header">
+          <div>
+            <h2>Financial &amp; Monetary Conditions (6–18 Month Lead)</h2>
+            <p class="section-desc">
+              Longest-horizon leading signals: Bund sovereign yield curve slope (50 years), Eurozone real narrow money growth, and bank credit tightening.
+            </p>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-bottom: var(--space-5);">
+          <div class="panel-head">
+            <div>
+              <h3 class="panel-title">German Bund Yield Curve: 10Y − 2Y Spread (1976–Present)</h3>
+              <p class="panel-subtitle">Svensson-estimated yields on listed Federal securities; negative readings indicate yield-curve inversion</p>
+            </div>
+            <div style="display:flex; align-items:center; gap:12px;">
+              <div class="segmented-control" id="bund-mode-group">
+                <button type="button" class="seg-btn active" data-mode="spread" id="btn-bund-spread">10Y−2Y Spread</button>
+                <button type="button" class="seg-btn" data-mode="yields" id="btn-bund-yields">10Y &amp; 2Y Yields</button>
+              </div>
+              <div class="panel-stat">
+                <div class="panel-stat-val" id="stat-spread">—</div>
+                <div class="panel-stat-date" id="stat-spread-date">—</div>
+              </div>
+            </div>
+          </div>
+          <div id="chart-yield-curve" class="chart-md"></div>
+          <div class="panel-footer">
+            <span>Source: Deutsche Bundesbank SDMX (BBSIS)</span>
+            <span>Inversion threshold: 0.00 pp</span>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Eurozone Real M1 Money Supply Growth (YoY %)</h3>
+                <p class="panel-subtitle">Nominal M1 YoY growth deflated by Euro Area HICP inflation (COICOP 2018)</p>
+              </div>
+              <div class="panel-stat">
+                <div class="panel-stat-val" id="stat-realm1">—</div>
+                <div class="panel-stat-date" id="stat-realm1-date">—</div>
+              </div>
+            </div>
+            <div id="chart-real-m1" class="chart-md"></div>
+            <div class="panel-footer">
+              <span>Sources: ECB Data Portal (BSI) &amp; Eurostat (prc_hicp_minr)</span>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">ECB Bank Lending Survey — German Corporate Credit Standards</h3>
+                <p class="panel-subtitle">Net % of German banks tightening credit standards to enterprises (positive = tighter credit)</p>
+              </div>
+              <div class="panel-stat">
+                <div class="panel-stat-val" id="stat-bls">—</div>
+                <div class="panel-stat-date" id="stat-bls-date">—</div>
+              </div>
+            </div>
+            <div id="chart-bls" class="chart-md"></div>
+            <div class="panel-footer">
+              <span>Source: ECB Data Portal (BLS, quarterly since 2003)</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 5: Business & Consumer Sentiment -->
+      <section class="section" id="sec-sentiment">
+        <div class="section-header">
+          <div>
+            <h2>Business &amp; Consumer Sentiment (3–6 Month Lead)</h2>
+            <p class="section-desc">
+              Monthly firm and household surveys providing the earliest soft-data turning points for industrial and domestic demand.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Eurostat Economic Sentiment (ESI) &amp; ifo Business Expectations</h3>
+                <p class="panel-subtitle">ESI (1980–present, avg = 100) paired with ifo Climate &amp; Expectations (2005–present, 2015 = 100)</p>
+              </div>
+              <div class="panel-stat">
+                <div class="panel-stat-val" id="stat-esi">—</div>
+                <div class="panel-stat-date" id="stat-esi-date">—</div>
+              </div>
+            </div>
+            <div id="chart-sentiment-biz" class="chart-md"></div>
+            <div class="panel-footer">
+              <span>Sources: Eurostat / DG ECFIN (ei_bssi_m_r2) &amp; ifo Institute</span>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Industrial vs. Consumer Confidence Balances</h3>
+                <p class="panel-subtitle">Seasonally adjusted survey balances (free, official API equivalents to PMI &amp; GfK)</p>
+              </div>
+              <div class="panel-stat">
+                <div class="panel-stat-val" id="stat-cons">—</div>
+                <div class="panel-stat-date" id="stat-cons-date">—</div>
+              </div>
+            </div>
+            <div id="chart-sentiment-bal" class="chart-md"></div>
+            <div class="panel-footer">
+              <span>Source: Eurostat / DG ECFIN (ei_bssi_m_r2, 1980–present)</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 6: Real Economy & Industry -->
+      <section class="section" id="sec-real">
+        <div class="section-header">
+          <div>
+            <h2>Real Economy &amp; Industrial Activity (1–6 Month Lead)</h2>
+            <p class="section-desc">
+              Hard-data confirmation across Germany's export-oriented manufacturing order books, factory output, and rate-sensitive construction permits.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Manufacturing New Orders — Total &amp; Foreign (Real YoY %)</h3>
+                <p class="panel-subtitle">Constant-price, calendar &amp; seasonally adjusted factory orders (Auftragseingang)</p>
+              </div>
+              <div class="panel-stat">
+                <div class="panel-stat-val" id="stat-orders">—</div>
+                <div class="panel-stat-date" id="stat-orders-date">—</div>
+              </div>
+            </div>
+            <div id="chart-orders" class="chart-md"></div>
+            <div class="panel-footer">
+              <span>Source: Deutsche Bundesbank / Destatis (BBDE1, 1991–present)</span>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Industrial Production &amp; Building Permits (YoY %)</h3>
+                <p class="panel-subtitle">Mining &amp; manufacturing output (B–D) alongside residential building permits</p>
+              </div>
+              <div class="panel-stat">
+                <div class="panel-stat-val" id="stat-indprod">—</div>
+                <div class="panel-stat-date" id="stat-indprod-date">—</div>
+              </div>
+            </div>
+            <div id="chart-indprod" class="chart-md"></div>
+            <div class="panel-footer">
+              <span>Sources: Eurostat (sts_inpr_m, sts_cobp_m)</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 7: Composite Trackers & 50-Year GDP Benchmark -->
+      <section class="section" id="sec-composite">
+        <div class="section-header">
+          <div>
+            <h2>Composite Leading Trackers &amp; 50-Year Real GDP Benchmark</h2>
+            <p class="section-desc">
+              Multi-indicator business cycle trackers (OECD CLI, Bundesbank Weekly Activity Index) benchmarked against 50 years of quarterly German Real GDP growth.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom: var(--space-5);">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">OECD Composite Leading Indicator (CLI) — Germany (1976–Present)</h3>
+                <p class="panel-subtitle">Amplitude-adjusted turning-point indicator (long-term trend = 100, 6–9m lead)</p>
+              </div>
+              <div class="panel-stat">
+                <div class="panel-stat-val" id="stat-cli">—</div>
+                <div class="panel-stat-date" id="stat-cli-date">—</div>
+              </div>
+            </div>
+            <div id="chart-cli" class="chart-md"></div>
+            <div class="panel-footer">
+              <span>Source: OECD SDMX (DSD_STES@DF_CLI, full 50-year history)</span>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Bundesbank Weekly Activity Index (WAI, 2020–Present)</h3>
+                <p class="panel-subtitle">Rolling 13-week real activity pulse (published Mondays 16:00 CET; note high-freq volatility)</p>
+              </div>
+              <div class="panel-stat">
+                <div class="panel-stat-val" id="stat-wai">—</div>
+                <div class="panel-stat-date" id="stat-wai-date">—</div>
+              </div>
+            </div>
+            <div id="chart-wai" class="chart-md"></div>
+            <div class="panel-footer">
+              <span>Source: Deutsche Bundesbank SDMX (BBDE1, weekly)</span>
+              <span>Zero = long-run average growth</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3 class="panel-title">Germany Real GDP Growth — Quarterly QoQ % (1976–Present)</h3>
+              <p class="panel-subtitle">Seasonally adjusted chain-linked volume growth; consecutive negative quarters define the shaded technical recessions across this dashboard</p>
+            </div>
+            <div class="panel-stat">
+              <div class="panel-stat-val" id="stat-gdp">—</div>
+              <div class="panel-stat-date" id="stat-gdp-date">—</div>
+            </div>
+          </div>
+          <div id="chart-gdp" class="chart-md"></div>
+          <div class="panel-footer">
+            <span>Source: OECD Quarterly National Accounts SDMX (1976-Q1–present)</span>
+            <span id="footer-recession-count" class="mono">—</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 8: Methodology, Model Diagnostics & 50-Year Recession Ledger -->
+      <section class="section" id="sec-methodology">
+        <div class="section-header">
+          <div>
+            <h2>Methodology, Forecast Diagnostics &amp; 50-Year Recession Ledger</h2>
+            <p class="section-desc">
+              Full model auditability, out-of-sample expanding-window validation (1996–present), and dated German technical recessions since 1976.
+            </p>
+          </div>
+        </div>
+
+        <div class="diag-grid">
+          <div class="diag-metric">
+            <div class="diag-metric-label">In-Sample ROC-AUC</div>
+            <div class="diag-metric-val" id="diag-auc-in">—</div>
+          </div>
+          <div class="diag-metric">
+            <div class="diag-metric-label">Out-of-Sample AUC (Expanding)</div>
+            <div class="diag-metric-val" id="diag-auc-oos">—</div>
+          </div>
+          <div class="diag-metric">
+            <div class="diag-metric-label">In-Sample / OOS Brier</div>
+            <div class="diag-metric-val" id="diag-brier">—</div>
+          </div>
+          <div class="diag-metric">
+            <div class="diag-metric-label">Training Sample</div>
+            <div class="diag-metric-val" id="diag-sample">—</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">50-Year German Technical Recession Ledger (1976–Present)</h3>
+                <p class="panel-subtitle">Episodes of ≥ 2 consecutive quarters of negative Real GDP QoQ growth</p>
+              </div>
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="recession-table">
+                <thead>
+                  <tr>
+                    <th>Period</th>
+                    <th>Historical Episode</th>
+                    <th class="num">Qtrs</th>
+                    <th class="num">Trough QoQ</th>
+                    <th class="num">Cum. GDP</th>
+                  </tr>
+                </thead>
+                <tbody id="recession-ledger-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3 class="panel-title">Pipeline Architecture &amp; Free Public Data Sources</h3>
+                <p class="panel-subtitle">Automated keyless Python ETL executed via GitHub Actions every Friday at 17:00 UTC</p>
+              </div>
+            </div>
+            <div style="font-size: 13px; color: var(--ink-secondary); display: flex; flex-direction: column; gap: 10px;">
+              <p style="margin: 0;">
+                <strong>Forecasting Model:</strong> An L2-regularized logistic regression (Newton-Raphson IRLS, &lambda; = 6.0) estimates <em>P</em>(Recession in <em>t</em>+1 &hellip; <em>t</em>+6) from seven standardized leading/early predictors: Bund 10Y&minus;2Y yield spread, OECD CLI level &amp; 6-month momentum, Eurostat ESI, Manufacturing New Orders YoY, Eurozone Real M1 YoY, and the Germany Sahm Rule (ILO). Out-of-sample AUC is evaluated with an expanding window and a strict 6-month purge gap to prevent look-ahead leakage.
+              </p>
+              <p style="margin: 0;">
+                <strong>Germany Sahm Rule:</strong> Computed transparently in-pipeline as the 3-month moving average of the seasonally adjusted monthly unemployment rate minus the minimum 3-month moving average over the <em>prior 12 months</em> (excluding the current month). Both Eurostat ILO (<code>une_rt_m</code>) and Bundesbank/BA Registered (<code>BBDL1</code>) rates are updated automatically.
+              </p>
+              <p style="margin: 0;">
+                <strong>Open Data Feeds (Zero API Keys):</strong>
+              </p>
+              <ul style="margin: 0; padding-left: 18px; line-height: 1.7;">
+                <li><strong>Deutsche Bundesbank SDMX</strong> — <code>BBSIS</code> (Bund yields), <code>BBDE1</code> (Manufacturing orders, WAI), <code>BBDL1</code> (BA unemployment, Kurzarbeit, vacancies)</li>
+                <li><strong>ECB Data Portal SDMX</strong> — <code>BSI</code> (Eurozone M1), <code>BLS</code> (German Bank Lending Survey)</li>
+                <li><strong>Eurostat JSON-stat API</strong> — <code>ei_bssi_m_r2</code>, <code>ei_bsee_m_r2</code>, <code>ei_bslh_m_r2</code>, <code>sts_inpr_m</code>, <code>sts_cobp_m</code>, <code>une_rt_m</code>, <code>prc_hicp_minr</code></li>
+                <li><strong>OECD SDMX API</strong> — <code>DSD_STES@DF_CLI</code> (50y CLI), <code>DF_QNA_EXPENDITURE_GROWTH_OECD</code> (50y Real GDP)</li>
+                <li><strong>ifo Institute</strong> — Open monthly Business Climate &amp; Expectations XLSX workbook</li>
+              </ul>
+              <div id="feed-warnings-box" style="margin-top: 4px; font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-muted);"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>Germany Macroeconomic &amp; Recession Forecasting Dashboard · Built with Python + Vanilla HTML/CSS/JS + Apache ECharts</div>
+      <div>
+        <a href="https://github.com/jphua-agent/germany-recession-dashboard" target="_blank" rel="noopener">GitHub Repository</a>
+        &nbsp;·&nbsp;
+        <span>Data © Bundesbank, ECB, Eurostat, OECD, ifo Institute (public open data)</span>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

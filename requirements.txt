@@ -1,0 +1,2 @@
+# Pure Python 3.12 standard library only — zero external runtime dependencies.
+# This ensures fast, deterministic weekly Friday runs on GitHub Actions.

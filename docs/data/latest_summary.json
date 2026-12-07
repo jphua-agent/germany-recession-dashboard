@@ -1,0 +1,28 @@
+{
+  "generated_at_utc": "2026-12-07T12:07:50Z",
+  "history_range": [
+    "1976-01",
+    "2026-11"
+  ],
+  "forecast_6m_probability_pct": 24.8,
+  "forecast_month": "2026-11",
+  "model_diagnostics": {
+    "in_sample_auc": 0.861,
+    "in_sample_brier": 0.1278,
+    "oos_expanding_auc": 0.762,
+    "oos_expanding_brier": 0.1931,
+    "oos_months": 363
+  },
+  "diffusion": {
+    "stress_index_pct": 36.7,
+    "total_indicators": 15,
+    "counts": {
+      "expansion": 6,
+      "watch": 7,
+      "recession": 2
+    },
+    "regime": "Cautious / Stagnation Watch"
+  },
+  "recession_episodes_count": 12,
+  "warnings_count": 0
+}
