@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-18T17:30:31Z",
+  "generated_at_utc": "2026-12-25T17:33:44Z",
   "history_range": [
     "1976-01",
     "2026-12"
@@ -14,15 +14,15 @@
     "oos_months": 363
   },
   "diffusion": {
-    "stress_index_pct": 40.0,
+    "stress_index_pct": 33.3,
     "total_indicators": 15,
     "counts": {
-      "expansion": 5,
+      "expansion": 6,
       "watch": 8,
-      "recession": 2
+      "recession": 1
     },
     "regime": "Cautious / Stagnation Watch"
   },
   "recession_episodes_count": 12,
-  "warnings_count": 0
+  "warnings_count": 2
 }
